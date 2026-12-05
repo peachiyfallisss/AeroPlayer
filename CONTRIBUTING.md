@@ -8,7 +8,7 @@ humans too).
 ## Getting started
 
 ```sh
-git clone https://github.com/PixelPlayerHQ/PixelPlayerOSS.git
+git clone https://github.com/Peach/AeroPlayer.git
 cd PixelPlayerOSS
 
 # Universal debug APK for local installation
@@ -32,7 +32,7 @@ Run a single test class/method:
 
 ```sh
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:testDebugUnitTest \
-  --tests "com.lostf1sh.pixelplayeross.SomeTestClass.someMethod"
+  --tests "com.peach.aeroplayer.SomeTestClass.someMethod"
 ```
 
 > Unit tests use **JUnit Jupiter** (`useJUnitPlatform()`), not JUnit 4 — use
