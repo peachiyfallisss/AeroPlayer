@@ -29,7 +29,8 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
-          sdkmanager 'platforms;android-37'
+          # Android 17 / API 37 is still in the Canary SDK channel.
+          sdkmanager --channel=3 --install 'platforms;android-37'
           if [[ "$WITH_WHISPER" == 'true' ]]; then
             sdkmanager 'ndk;28.2.13676358' 'cmake;3.22.1'
             git clone --depth 1 --branch v1.8.3 https://github.com/ggml-org/whisper.cpp.git app/src/main/cpp/vendor/whisper.cpp
