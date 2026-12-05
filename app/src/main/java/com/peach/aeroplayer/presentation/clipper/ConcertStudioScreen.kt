@@ -366,6 +366,7 @@ internal fun ConcertStudioScreen(onBack: () -> Unit, onPlayInStudio: () -> Unit,
                 onToggleSaveAsChapter = { draft = draft.copy(saveAsConcertChapter = it) },
                 onToggleSaveAsClip = { draft = draft.copy(saveAsStandaloneClip = it) },
                 onToggleDownloadTrimmed = { draft = draft.copy(downloadTrimmedClip = it) },
+                onExportClipVideoChange = { draft = draft.copy(exportClipVideo = it) },
                 onConfirmSaveSegment = {
                     val captured = draft
                     val alias = selectedAlias
@@ -379,9 +380,9 @@ internal fun ConcertStudioScreen(onBack: () -> Unit, onPlayInStudio: () -> Unit,
                         player.pause()
                         editing = false
                         if (captured.downloadTrimmedClip) {
-                            try { viewModel.repository.exportAudio(row); tell("Chapter and offline audio saved") }
+                            try { viewModel.repository.exportClip(row, includeVideo = captured.hasVideo && captured.exportClipVideo); tell("Chapter and offline clip saved") }
                             catch (cancel: CancellationException) { throw cancel }
-                            catch (_: Exception) { tell("Chapter saved. Audio export failed; retry from Saved clips.") }
+                            catch (_: Exception) { tell("Chapter saved. Clip export failed; you can still play it from the original file.") }
                         } else tell("Chapter saved")
                     }
                 },
@@ -400,7 +401,7 @@ internal fun ConcertStudioScreen(onBack: () -> Unit, onPlayInStudio: () -> Unit,
                         Text("Make a setlist out of a concert", style = MaterialTheme.typography.headlineSmall)
                         Text("Open an audio or video file you can access. Mark songs, keep chapters on the full concert, and link versions for local listening stats.")
                         Button(enabled = !busy, onClick = { filePicker.launch(arrayOf("video/*", "audio/*")) }) { Text("Open concert file") }
-                        OutlinedButton(onClick = { sourcesOpen = true }) { Text("YouTube Music & Bilibili links") }
+                        OutlinedButton(onClick = { sourcesOpen = true }) { Text("Online Sources") }
                         if (offlineCopies.isNotEmpty()) Text("Offline concerts", style = MaterialTheme.typography.titleLarge)
                         offlineCopies.forEach { copy ->
                             ElevatedCard(onClick = { parentKey = copy.sourceUri; parentTitle = copy.title; clipId = null; pass++ }, enabled = !busy) {
@@ -436,7 +437,7 @@ internal fun ConcertStudioScreen(onBack: () -> Unit, onPlayInStudio: () -> Unit,
                             ElevatedCard {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(row.title, style = MaterialTheme.typography.titleMedium)
-                                    Text("${formatTimecodeMs(row.startMs)} – ${formatTimecodeMs(row.endMs)}" + if (row.trimmedLocalPath != null) " · Offline audio" else "", style = MaterialTheme.typography.bodySmall)
+                                    Text("${formatTimecodeMs(row.startMs)} – ${formatTimecodeMs(row.endMs)}" + if (row.trimmedLocalPath != null) " · Offline clip" else "", style = MaterialTheme.typography.bodySmall)
                                     if (linked != null) Text("Linked locally to ${linked.targetTitle}", style = MaterialTheme.typography.bodySmall)
                                     Row {
                                         if (row.savedAsStandaloneClip || row.trimmedLocalPath != null) TextButton(enabled = !busy, onClick = {
@@ -447,7 +448,7 @@ internal fun ConcertStudioScreen(onBack: () -> Unit, onPlayInStudio: () -> Unit,
                                         }) { Text("Open concert") }
                                     }
                                     Row {
-                                        if (row.trimmedLocalPath == null) TextButton(enabled = !busy, onClick = { task { viewModel.repository.exportAudio(row); tell("Offline audio saved") } }) { Text("Save offline audio") }
+                                        if (row.trimmedLocalPath == null) TextButton(enabled = !busy, onClick = { task { viewModel.repository.exportClip(row); tell("Offline audio saved") } }) { Text("Save offline audio") }
                                         TextButton(enabled = !busy, onClick = { openAlias(row) }) { Text("Link song") }
                                         TextButton(enabled = !busy, onClick = { pendingDelete = row }) { Text("Delete") }
                                     }
@@ -497,7 +498,10 @@ internal fun ConcertStudioScreen(onBack: () -> Unit, onPlayInStudio: () -> Unit,
             }
         }
     }
-    if (sourcesOpen) ConcertSourcesPanel(viewModel) { sourcesOpen = false }
+    if (sourcesOpen) ConcertSourcesPanel(
+        viewModel, onOpenMediaFile = { filePicker.launch(arrayOf("video/*", "audio/*")) },
+        onPlayInStudio = { player.pause(); onPlayInStudio() }, onClose = { sourcesOpen = false }
+    )
     if (chaptersOpen && key != null) ConcertChaptersBottomSheet(parentTitle, chapterUi, active?.segmentId,
         { seek(it.startMs) }, { ui -> chaptersOpen = false; parentSegments.firstOrNull { it.segmentId == ui.segmentId }?.let(::openAlias) },
         ::openEditor, { chaptersOpen = false })

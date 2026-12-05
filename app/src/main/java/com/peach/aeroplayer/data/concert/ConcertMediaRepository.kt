@@ -205,7 +205,7 @@ internal class ConcertMediaRepository @Inject constructor(
             .setStartPositionMs(segment.startMs).setEndPositionMs(segment.endMs).build())
         .build()
 
-    suspend fun exportAudio(segment: TrackSegmentEntity) = withContext(Dispatchers.Main.immediate) {
+    suspend fun exportClip(segment: TrackSegmentEntity, includeVideo: Boolean = false) = withContext(Dispatchers.Main.immediate) {
         check(offlineFile(segment) == null) { "An offline copy already exists" }
         val part = File(mediaFolder, "${UUID.randomUUID()}.partial.mp4")
         val final = File(mediaFolder, "${segment.segmentId}.mp4")
@@ -213,7 +213,8 @@ internal class ConcertMediaRepository @Inject constructor(
             val source = clippedItem(segment)
             suspendCancellableCoroutine<Unit> { continuation ->
                 val transformer = Transformer.Builder(context).setUsePlatformDiagnostics(false)
-                    .setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC).addListener(object : Transformer.Listener {
+                    .setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
+                    .apply { if (includeVideo) setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264) }.addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         if (continuation.isActive) continuation.resume(Unit)
                     }
@@ -228,7 +229,7 @@ internal class ConcertMediaRepository @Inject constructor(
                     }
                 }
                 if (continuation.isActive) transformer.start(
-                    EditedMediaItem.Builder(source).setRemoveVideo(true).build(),
+                    EditedMediaItem.Builder(source).setRemoveVideo(!includeVideo).build(),
                     part.absolutePath
                 )
             }

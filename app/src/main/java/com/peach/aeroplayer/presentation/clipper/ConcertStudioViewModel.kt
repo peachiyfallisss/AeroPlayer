@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.peach.aeroplayer.data.concert.ConcertMediaRepository
+import com.peach.aeroplayer.data.concert.ProviderCatalog
 import com.peach.aeroplayer.data.concert.ConcertLyricsEngine
 import com.peach.aeroplayer.data.database.TrackSegmentEntity
 import com.peach.aeroplayer.data.preferences.OnlineSourcePreferencesRepository
@@ -23,6 +24,7 @@ internal class ConcertStudioViewModel @Inject constructor(
     val repository: ConcertMediaRepository,
     val preferences: OnlineSourcePreferencesRepository,
     val lyricsEngine: ConcertLyricsEngine,
+    val providerCatalog: ProviderCatalog,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
     init { viewModelScope.launch { repository.refreshCopies(); repository.refreshPlaylists() } }

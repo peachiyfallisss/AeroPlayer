@@ -127,7 +127,8 @@ fun SegmentClipperScreen(
     onConfirmSaveSegment: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHost: @Composable () -> Unit = {},
-    requireChapter: Boolean = false
+    requireChapter: Boolean = false,
+    onExportClipVideoChange: (Boolean) -> Unit = {}
 ) {
     val haptics = LocalHapticFeedback.current
     var showSaveSheet by remember { mutableStateOf(false) }
@@ -543,6 +544,7 @@ fun SegmentClipperScreen(
             requireChapter = requireChapter,
             onToggleSaveAsClip = onToggleSaveAsClip,
             onToggleDownloadTrimmed = onToggleDownloadTrimmed,
+            onExportClipVideoChange = onExportClipVideoChange,
             onConfirmSave = {
                 onConfirmSaveSegment()
                 showSaveSheet = false
@@ -821,6 +823,7 @@ private fun SaveSegmentBottomSheet(
     requireChapter: Boolean,
     onToggleSaveAsClip: (Boolean) -> Unit,
     onToggleDownloadTrimmed: (Boolean) -> Unit,
+    onExportClipVideoChange: (Boolean) -> Unit,
     onConfirmSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -973,11 +976,19 @@ private fun SaveSegmentBottomSheet(
 
             SaveModeOptionCard(
                 icon = Icons.Rounded.Download,
-                title = "Download trimmed clip offline",
-                subtitle = "Exports only this slice locally (saves gigabytes vs. full concert)",
+                title = "Save trimmed clip offline",
+                subtitle = "Exports just this selection from the source file",
                 checked = state.downloadTrimmedClip,
                 onCheckedChange = onToggleDownloadTrimmed
             )
+            if (state.downloadTrimmedClip && state.hasVideo) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !state.exportClipVideo, onClick = { onExportClipVideoChange(false) },
+                        label = { Text("Audio only") })
+                    FilterChip(selected = state.exportClipVideo, onClick = { onExportClipVideoChange(true) },
+                        label = { Text("Video + audio") })
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

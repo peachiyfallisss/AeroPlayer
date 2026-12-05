@@ -150,6 +150,7 @@ data class SegmentClipperUiState(
     val saveAsConcertChapter: Boolean = true,
     val saveAsStandaloneClip: Boolean = true,
     val downloadTrimmedClip: Boolean = false,
+    val exportClipVideo: Boolean = false,
     val isSaving: Boolean = false
 )
 

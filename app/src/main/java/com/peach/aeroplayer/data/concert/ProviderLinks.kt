@@ -10,6 +10,49 @@ internal object ProviderLinks {
 
     fun fromVideoId(id: String): String? = if (video.matches(id)) "https://music.youtube.com/watch?v=$id" else null
 
+    fun fromPlaylistId(id: String): String? = if (playlist.matches(id)) "https://music.youtube.com/playlist?list=$id" else null
+
+    fun youtubePlaylistId(input: String): String? = normalize(input)?.takeIf { it.startsWith("https://music.youtube.com/playlist?") }
+        ?.substringAfter("?list=")
+
+    fun isYouTubeKey(input: String) = Regex("[A-Za-z0-9_-]{20,120}").matches(input.trim())
+
+    fun bilibiliLookupLink(input: String): String? {
+        val value = input.trim()
+        if (bv.matches(value)) return "https://www.bilibili.com/video/$value/"
+        return normalize(value)?.takeIf { it.startsWith("https://www.bilibili.com/video/") }
+    }
+
+    fun bilibiliPartLink(id: String, part: Int): String? = if (bv.matches(id) && part in 1..10_000)
+        "https://www.bilibili.com/video/$id/?p=$part" else null
+
+    data class VideoEmbed(val host: String, val url: String)
+
+    fun videoEmbed(input: String): VideoEmbed? {
+        val url = normalize(input) ?: return null
+        if (url.startsWith("https://music.youtube.com/watch?v=")) {
+            val id = url.substringAfter("?v=")
+            if (video.matches(id)) return VideoEmbed("www.youtube.com", "https://www.youtube.com/embed/$id?playsinline=1&fs=0")
+        }
+        if (url.startsWith("https://www.bilibili.com/video/")) {
+            val id = url.substringAfter("/video/").substringBefore('/')
+            val part = url.substringAfter("?p=", "").toIntOrNull() ?: 1
+            if (bv.matches(id) && part in 1..10_000) return VideoEmbed("player.bilibili.com",
+                "https://player.bilibili.com/player.html?bvid=$id&page=$part&autoplay=0")
+        }
+        return null
+    }
+
+    fun safeArtwork(input: String, bilibili: Boolean): String? {
+        if (input.length > 2_048) return null
+        val value = if (bilibili && input.startsWith("http://")) "https://" + input.removePrefix("http://") else input
+        val uri = runCatching { URI(value) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return null
+        if (uri.scheme != "https" || uri.userInfo != null || uri.port != -1 || uri.fragment != null) return null
+        val base = if (bilibili) "hdslb.com" else "ytimg.com"
+        return value.takeIf { host == base || host.endsWith(".$base") }
+    }
+
     fun normalize(input: String): String? {
         if (input.length > 2_048) return null
         val uri = runCatching { URI(input.trim()) }.getOrNull() ?: return null
@@ -23,7 +66,7 @@ internal object ProviderLinks {
         return when (host) {
             "music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com" -> when (path) {
                 "/watch" -> query["v"]?.let(::fromVideoId)
-                "/playlist" -> query["list"]?.takeIf(playlist::matches)?.let { "https://music.youtube.com/playlist?list=$it" }
+                "/playlist" -> query["list"]?.let(::fromPlaylistId)
                 else -> null
             }
             "youtu.be" -> fromVideoId(path.removePrefix("/"))
