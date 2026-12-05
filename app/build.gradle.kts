@@ -37,8 +37,19 @@ val enableComposeCompilerReports = providers.gradleProperty("pixelplayer.enableC
     .getOrElse("false")
     .toBoolean()
 
+val enableConcertWhisper = providers.gradleProperty("aeroplayer.enableConcertWhisper").map(String::toBoolean).orElse(false)
+
 @Suppress("DEPRECATION")
 android {
+    if (enableConcertWhisper.get()) {
+        ndkVersion = "28.2.13676358"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
     namespace = "com.peach.aeroplayer"
     compileSdk = 37
 

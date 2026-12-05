@@ -45,3 +45,7 @@ markdown.xml
 /AGENTS.md
 
 graphify-out/
+
+# Optional local native dependency; obtain the documented pinned tag.
+/app/src/main/cpp/vendor/
+/app/.cxx/

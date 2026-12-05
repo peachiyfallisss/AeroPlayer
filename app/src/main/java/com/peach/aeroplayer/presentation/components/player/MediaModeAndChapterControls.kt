@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -165,6 +166,7 @@ fun SongVideoModeToggle(
  * Crossfades cleanly between Album Art and Media3 PlayerView, and shows an active concert
  * segment pill whenever playback enters a timestamped song inside a full concert.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun NowPlayingMediaSurface(
     artworkModel: Any?,
@@ -174,7 +176,8 @@ fun NowPlayingMediaSurface(
     onOpenFullscreenVideo: () -> Unit,
     onOpenClipper: () -> Unit,
     onActiveSegmentClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showClipAction: Boolean = true
 ) {
     val shape = RoundedCornerShape(28.dp)
     Box(
@@ -204,6 +207,7 @@ fun NowPlayingMediaSurface(
                                 this.player = player
                             }
                         },
+                        onRelease = { view -> view.player = null },
                         update = { view ->
                             if (view.player !== player) {
                                 view.player = player
@@ -217,7 +221,7 @@ fun NowPlayingMediaSurface(
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilledTonalIconButton(
+                        if (showClipAction) FilledTonalIconButton(
                             onClick = onOpenClipper,
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = Color.Black.copy(alpha = 0.56f),
@@ -300,7 +304,7 @@ fun NowPlayingMediaSurface(
                             )
                             if (segment.linkedAliasTitle != null) {
                                 Text(
-                                    text = "Counting as ${segment.linkedAliasTitle}",
+                                    text = "Linked locally to ${segment.linkedAliasTitle}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                                     maxLines = 1,
@@ -329,6 +333,7 @@ fun ChapterAwareSeekbar(
     onOpenChaptersSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val seekTo by rememberUpdatedState(onSeekTo)
     val safeDuration = durationMs.coerceAtLeast(1L)
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
@@ -341,7 +346,7 @@ fun ChapterAwareSeekbar(
     }
     val displayPosMs = (displayFraction * safeDuration).toLong()
     val currentChapter = remember(displayPosMs, chapters) {
-        chapters.firstOrNull { displayPosMs in it.startMs..it.endMs }
+        chapters.firstOrNull { displayPosMs >= it.startMs && displayPosMs < it.endMs }
     }
 
     val activeTrackColor = MaterialTheme.colorScheme.primary
@@ -406,7 +411,7 @@ fun ChapterAwareSeekbar(
                 .pointerInput(safeDuration) {
                     detectTapGestures { offset ->
                         val frac = (offset.x / trackWidthPx).coerceIn(0f, 1f)
-                        onSeekTo((frac * safeDuration).toLong())
+                        seekTo((frac * safeDuration).toLong())
                     }
                 }
                 .pointerInput(safeDuration) {
@@ -416,7 +421,7 @@ fun ChapterAwareSeekbar(
                             dragFraction = (offset.x / trackWidthPx).coerceIn(0f, 1f)
                         },
                         onDragEnd = {
-                            onSeekTo((dragFraction * safeDuration).toLong())
+                            seekTo((dragFraction * safeDuration).toLong())
                             isDragging = false
                         },
                         onDragCancel = { isDragging = false },
@@ -495,7 +500,7 @@ fun ChapterAwareSeekbar(
                 drawCircle(
                     color = thumbColor,
                     radius = thumbRadius,
-                    center = Offset(playedW.coerceIn(thumbRadius, size.width - thumbRadius), centerY)
+                    center = Offset(playedW.coerceIn(minOf(thumbRadius, size.width / 2), maxOf(size.width / 2, size.width - thumbRadius)), centerY)
                 )
             }
         }
@@ -610,7 +615,7 @@ fun ConcertChaptersBottomSheet(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Use Mark Clip to tag start & end times and link them to official YouTube Music tracks.",
+                            text = "Mark a start and end time, then link the chapter to a track for local listening stats.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -696,7 +701,7 @@ fun ConcertChaptersBottomSheet(
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
-                                                text = "YTM: ${chapter.linkedAliasTitle}",
+                                                text = "Linked: ${chapter.linkedAliasTitle}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.primary,

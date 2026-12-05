@@ -71,7 +71,8 @@ fun AliasPickerBottomSheet(
     onToggleReportToYtm: (Boolean) -> Unit,
     onClearAlias: () -> Unit,
     onOpenSuggestionSettings: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    localLibraryOnly: Boolean = false
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -95,7 +96,7 @@ fun AliasPickerBottomSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Count As Official Song",
+                        text = if (localLibraryOnly) "Link a studio track" else "Link a song",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -215,19 +216,19 @@ fun AliasPickerBottomSheet(
                             onCheckedChange = onToggleMergeStats
                         )
                     }
-                    Row(
+                    if (!localLibraryOnly) Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Count toward YouTube Music badges",
+                                text = "External history (not supported)",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Syncs watchtime to YTM when on Wi-Fi",
+                                text = "Does not submit listens or award badges",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -249,7 +250,7 @@ fun AliasPickerBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = CircleShape,
                 singleLine = true,
-                placeholder = { Text("Search YouTube Music manually…") },
+                placeholder = { Text(if (localLibraryOnly) "Search your library…" else "Search YouTube Music…") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.manualQuery.isNotEmpty()) {

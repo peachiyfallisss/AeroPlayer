@@ -15,6 +15,9 @@
         <exclude domain="file" path="metadata_recovery/"/>
 
         <exclude domain="sharedpref" path="crash_handler_prefs.xml"/>
+        <exclude domain="sharedpref" path="concert_offline_records.xml"/>
+        <exclude domain="sharedpref" path="concert_provider_links.xml"/>
+        <exclude domain="sharedpref" path="concert_clip_playlists.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="jellyfin_prefs.xml"/>
@@ -30,5 +33,8 @@
         <exclude domain="file" path="cloud_downloads/"/>
         <exclude domain="file" path="metadata_recovery/"/>
         <exclude domain="sharedpref" path="crash_handler_prefs.xml"/>
+        <exclude domain="sharedpref" path="concert_offline_records.xml"/>
+        <exclude domain="sharedpref" path="concert_provider_links.xml"/>
+        <exclude domain="sharedpref" path="concert_clip_playlists.xml"/>
     </device-transfer>
 </data-extraction-rules>

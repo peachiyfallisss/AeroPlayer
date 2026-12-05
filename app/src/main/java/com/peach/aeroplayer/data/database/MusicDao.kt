@@ -504,6 +504,14 @@ interface MusicDao {
     )
     fun getSongById(songId: Long): Flow<SongEntity?>
 
+    @Query("""
+        SELECT * FROM songs
+        WHERE source_type = 0 AND (instr(lower(title), lower(:term)) > 0 OR instr(lower(artist_name), lower(:term)) > 0)
+        ORDER BY CASE WHEN lower(title) = lower(:term) THEN 0 ELSE 1 END, title
+        LIMIT :resultLimit
+    """)
+    suspend fun findConcertAliasCandidates(term: String, resultLimit: Int): List<SongEntity>
+
     @Query(
         "SELECT " + SONG_DETAIL_PROJECTION + """
         FROM songs

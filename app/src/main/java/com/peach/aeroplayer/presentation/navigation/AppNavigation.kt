@@ -36,6 +36,7 @@ import com.peach.aeroplayer.data.preferences.UserPreferencesRepository
 import com.peach.aeroplayer.presentation.screens.AlbumDetailScreen
 import com.peach.aeroplayer.presentation.screens.AudioBookmarkFolderScreen
 import com.peach.aeroplayer.presentation.screens.AudioBookmarksScreen
+import com.peach.aeroplayer.presentation.clipper.ConcertStudioScreen
 import com.peach.aeroplayer.presentation.screens.CloudDownloadsScreen
 import com.peach.aeroplayer.presentation.screens.UpdatesScreen
 import com.peach.aeroplayer.presentation.model.SettingsCategory
@@ -231,6 +232,12 @@ fun AppNavigation(
                         }
                     )
                 }
+            }
+            composable(Screen.ConcertStudio.route) {
+                ConcertStudioScreen(
+                    onBack = { navController.popBackStack() },
+                    onPlayInStudio = playerViewModel::pauseForConcertStudio
+                )
             }
             composable(
                 route = Screen.Accounts.route,

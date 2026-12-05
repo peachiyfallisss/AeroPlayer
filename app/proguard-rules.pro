@@ -73,3 +73,6 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Native concert transcription exports by JNI symbol name.
+-keep class com.peach.aeroplayer.data.concert.NativeConcertWhisper { *; }

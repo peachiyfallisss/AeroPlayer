@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TrackSegmentDao {
+    @Query("SELECT * FROM track_segments ORDER BY parent_source_uri, start_ms")
+    fun observeAll(): Flow<List<TrackSegmentEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: TrackSegmentEntity)
 

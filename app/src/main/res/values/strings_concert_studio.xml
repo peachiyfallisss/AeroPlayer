@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="concert_studio_title">Concert Studio</string>
+    <string name="concert_studio_subtitle">Timestamp live songs, save offline clips, and link local versions</string>
+</resources>

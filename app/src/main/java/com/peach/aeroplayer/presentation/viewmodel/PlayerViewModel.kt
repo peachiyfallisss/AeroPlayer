@@ -4051,6 +4051,13 @@ class PlayerViewModel @Inject constructor(
         playbackStateHolder.setSliderUiMounted(mounted)
     }
 
+    /** Pause the normal queue, including when it is still buffering. */
+    fun pauseForConcertStudio() {
+        val controller = mediaController
+        if (controller?.isConnected == true) controller.pause()
+        else playbackStateHolder.pauseForConcertStudio()
+    }
+
     fun playPause() {
         val controller = mediaController
         if (controller == null || !controller.isConnected) {

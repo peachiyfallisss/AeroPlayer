@@ -58,7 +58,9 @@ class PlaybackStatsRepository @Inject constructor(
         val timestamp: Long,
         val durationMs: Long,
         val startTimestamp: Long? = null,
-        val endTimestamp: Long? = null
+        val endTimestamp: Long? = null,
+        val title: String? = null,
+        val artist: String? = null
     )
 
     data class PlaybackHistoryEntry(
@@ -176,7 +178,9 @@ class PlaybackStatsRepository @Inject constructor(
     suspend fun recordPlayback(
         songId: String,
         durationMs: Long,
-        timestamp: Long = System.currentTimeMillis()
+        timestamp: Long = System.currentTimeMillis(),
+        title: String? = null,
+        artist: String? = null
     ) = withContext(Dispatchers.IO) {
         if (songId.isBlank()) return@withContext
         val coercedTimestamp = timestamp.coerceAtLeast(0L)
@@ -187,7 +191,9 @@ class PlaybackStatsRepository @Inject constructor(
             timestamp = coercedTimestamp,
             durationMs = coercedDuration,
             startTimestamp = start,
-            endTimestamp = coercedTimestamp
+            endTimestamp = coercedTimestamp,
+            title = title,
+            artist = artist
         )
         val writeSucceeded = updateEventsAtomically { events ->
             val cutoff = sanitizedEvent.endMillis() - MAX_HISTORY_AGE_MS
@@ -253,17 +259,21 @@ class PlaybackStatsRepository @Inject constructor(
         val totalPlays = segmentsBySong.values.sumOf { it.size }
         val uniqueSongs = segmentsBySong.keys.size
 
+        val fallbackMetadata = normalizedEvents.filter { !it.title.isNullOrBlank() }.associateBy { it.songId }
         val allSongs = segmentsBySong
             .mapNotNull { (songId, segmentsForSong) ->
-                val song = songMap[songId] ?: return@mapNotNull null
-                val title = song.title.takeIf { it.isNotBlank() }
-                    ?: song.path.substringAfterLast('/').ifBlank { return@mapNotNull null }
-                val artist = song.displayArtist.takeIf { it.isNotBlank() } ?: UNKNOWN_ARTIST
+                val song = songMap[songId]
+                val fallback = fallbackMetadata[songId]
+                val title = song?.title?.takeIf { it.isNotBlank() }
+                    ?: song?.path?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                    ?: fallback?.title ?: return@mapNotNull null
+                val artist = song?.displayArtist?.takeIf { it.isNotBlank() }
+                    ?: fallback?.artist?.takeIf { it.isNotBlank() } ?: UNKNOWN_ARTIST
                 SongPlaybackSummary(
                     songId = songId,
                     title = title,
                     artist = artist,
-                    albumArtUri = song.albumArtUriString,
+                    albumArtUri = song?.albumArtUriString,
                     totalDurationMs = segmentsForSong.sumOf { it.durationMs },
                     playCount = segmentsForSong.size
                 )

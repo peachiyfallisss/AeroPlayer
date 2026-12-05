@@ -361,6 +361,8 @@ class PlaybackStateHolder @Inject constructor(
         return activePositionOccurrenceToken
     }
     
+    fun pauseForConcertStudio() { activeLocalPlayer().pause() }
+
     fun playPause() {
         val controller = activeLocalPlayer()
         if (controller.isPlaying) {

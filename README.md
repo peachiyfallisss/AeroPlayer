@@ -67,3 +67,7 @@ Conflicts will land in files touched by the rebrand — take your identity, take
 ## License
 
 GPL-3.0-or-later, same as upstream. If you distribute an APK built from this tree you must also make the corresponding source available. `LICENSE`, `PRIVACY.md`, `SECURITY.md` and `THIRD_PARTY_NOTICES.md` are unchanged.
+
+## Concert Studio
+
+See [Concert Studio — build, usage, and limitations](docs/CONCERT_STUDIO.md) for the local concert editor, clip playlists, offline copies, and optional on-device Whisper lyrics.

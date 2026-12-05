@@ -95,6 +95,13 @@ internal sealed interface MainSettingsEntry {
             iconTone = SettingsIconTone.PRIMARY,
             route = Screen.CloudDownloads.route
         ),
+        CONCERT_STUDIO(
+            titleRes = R.string.concert_studio_title,
+            subtitleRes = R.string.concert_studio_subtitle,
+            icon = Icons.Rounded.Lyrics,
+            iconTone = SettingsIconTone.SECONDARY,
+            route = Screen.ConcertStudio.route
+        ),
         ACCOUNTS(
             titleRes = R.string.settings_accounts_row_title,
             subtitleRes = R.string.settings_accounts_row_subtitle,
@@ -124,6 +131,7 @@ internal val mainSettingsEntries: List<MainSettingsEntry> = buildList {
             if (category == SettingsCategory.PLAYBACK) add(MainSettingsEntry.Destination.LYRICS)
         }
     add(MainSettingsEntry.Destination.DOWNLOADS)
+    add(MainSettingsEntry.Destination.CONCERT_STUDIO)
     add(MainSettingsEntry.Category(SettingsCategory.DEVICE_CAPABILITIES))
     add(MainSettingsEntry.Destination.ACCOUNTS)
     add(MainSettingsEntry.Destination.UPDATES)

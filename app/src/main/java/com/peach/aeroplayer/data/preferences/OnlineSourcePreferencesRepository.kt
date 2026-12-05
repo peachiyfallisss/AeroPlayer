@@ -43,7 +43,7 @@ class OnlineSourcePreferencesRepository @Inject constructor(
         dataStore.data.map { (it[Keys.ALIAS_SUGGESTION_COUNT] ?: DEFAULT_ALIAS_SUGGESTION_COUNT).coerceIn(MIN_ALIAS_SUGGESTIONS, MAX_ALIAS_SUGGESTIONS) }
 
     val ytmReportEnabled: Flow<Boolean> =
-        dataStore.data.map { it[Keys.YTM_REPORT] ?: true }
+        dataStore.data.map { it[Keys.YTM_REPORT] ?: false }
 
     val ytmReportWifiOnly: Flow<Boolean> =
         dataStore.data.map { it[Keys.YTM_REPORT_WIFI_ONLY] ?: true }
@@ -128,7 +128,7 @@ class OnlineSourcePreferencesRepository @Inject constructor(
             aliasSuggestionCount = (prefs[Keys.ALIAS_SUGGESTION_COUNT]
                 ?: DEFAULT_ALIAS_SUGGESTION_COUNT)
                 .coerceIn(MIN_ALIAS_SUGGESTIONS, MAX_ALIAS_SUGGESTIONS),
-            ytmReportEnabled = prefs[Keys.YTM_REPORT] ?: true,
+            ytmReportEnabled = prefs[Keys.YTM_REPORT] ?: false,
             ytmReportWifiOnly = prefs[Keys.YTM_REPORT_WIFI_ONLY] ?: true,
             defaultMediaMode = prefs[Keys.DEFAULT_MEDIA_MODE] ?: MEDIA_MODE_AUDIO,
             showSeekbarChapters = prefs[Keys.SHOW_SEEKBAR_CHAPTERS] ?: true,
@@ -172,7 +172,7 @@ class OnlineSourcePreferencesRepository @Inject constructor(
 data class OnlineSourcePreferences(
     val aliasAutoSuggestEnabled: Boolean = true,
     val aliasSuggestionCount: Int = 5,
-    val ytmReportEnabled: Boolean = true,
+    val ytmReportEnabled: Boolean = false,
     val ytmReportWifiOnly: Boolean = true,
     val defaultMediaMode: String = OnlineSourcePreferencesRepository.MEDIA_MODE_AUDIO,
     val showSeekbarChapters: Boolean = true,

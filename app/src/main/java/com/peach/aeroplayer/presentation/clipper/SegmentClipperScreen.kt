@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,12 +96,12 @@ import com.peach.aeroplayer.presentation.online.formatTimecodeMs
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 /**
  * Simplified CapCut-style timeline clipper screen for timestamping song segments inside
  * concerts/shows. Supports both standalone trimmed clips and whole-concert live chapter markers.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SegmentClipperScreen(
@@ -124,7 +125,9 @@ fun SegmentClipperScreen(
     onToggleSaveAsClip: (Boolean) -> Unit,
     onToggleDownloadTrimmed: (Boolean) -> Unit,
     onConfirmSaveSegment: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snackbarHost: @Composable () -> Unit = {},
+    requireChapter: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     var showSaveSheet by remember { mutableStateOf(false) }
@@ -133,6 +136,7 @@ fun SegmentClipperScreen(
 
     Scaffold(
         modifier = modifier,
+        snackbarHost = snackbarHost,
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             CenterAlignedTopAppBar(
@@ -187,7 +191,9 @@ fun SegmentClipperScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 1. Compact Video / Artwork Preview Surface
@@ -213,6 +219,7 @@ fun SegmentClipperScreen(
                                 this.player = player
                             }
                         },
+                        onRelease = { view -> view.player = null },
                         update = { view ->
                             if (view.player !== player) view.player = player
                         }
@@ -533,6 +540,7 @@ fun SegmentClipperScreen(
             onDraftArtistChange = onDraftArtistChange,
             onOpenAliasPicker = onOpenAliasPicker,
             onToggleSaveAsChapter = onToggleSaveAsChapter,
+            requireChapter = requireChapter,
             onToggleSaveAsClip = onToggleSaveAsClip,
             onToggleDownloadTrimmed = onToggleDownloadTrimmed,
             onConfirmSave = {
@@ -599,19 +607,27 @@ private fun CapCutTimelineCanvas(
     var canvasWidthPx by remember { mutableFloatStateOf(1f) }
     var draggingTarget by remember { mutableStateOf<ClipperHandleTarget?>(null) }
 
+    val changeSelection by rememberUpdatedState(onSelectionChange)
+    val seek by rememberUpdatedState(onSeekTo)
+    val selectHandle by rememberUpdatedState(onActiveHandleChange)
+    val latestStart by rememberUpdatedState(selectionStartMs)
+    val latestEnd by rememberUpdatedState(selectionEndMs)
+    var frozenWindow by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     val windowDurationMs = (totalDurationMs / zoomLevel.coerceAtLeast(1f)).toLong().coerceAtLeast(5_000L)
-    val windowStartMs = (currentPositionMs - windowDurationMs / 2L)
+    val naturalStart = (currentPositionMs - windowDurationMs / 2L)
         .coerceIn(0L, (totalDurationMs - windowDurationMs).coerceAtLeast(0L))
-    val windowEndMs = (windowStartMs + windowDurationMs).coerceAtMost(totalDurationMs)
+    val latestWindow by rememberUpdatedState(naturalStart to (naturalStart + windowDurationMs).coerceAtMost(totalDurationMs))
+    val windowStartMs = frozenWindow?.first ?: naturalStart
+    val windowEndMs = frozenWindow?.second ?: (windowStartMs + windowDurationMs).coerceAtMost(totalDurationMs)
 
     fun msToX(ms: Long): Float {
         val span = (windowEndMs - windowStartMs).coerceAtLeast(1L).toFloat()
         return ((ms - windowStartMs).toFloat() / span) * canvasWidthPx
     }
 
-    fun xToMs(x: Float): Long {
-        val frac = (x / canvasWidthPx).coerceIn(0f, 1f)
-        return windowStartMs + (frac * (windowEndMs - windowStartMs)).toLong()
+    fun xToMs(x: Float, window: Pair<Long, Long>): Long {
+        val fraction = (x / canvasWidthPx).coerceIn(0f, 1f)
+        return window.first + (fraction * (window.second - window.first)).toLong()
     }
 
     val bgColor = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -623,13 +639,6 @@ private fun CapCutTimelineCanvas(
     val existingSegColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
     val playheadColor = MaterialTheme.colorScheme.onSurface
 
-    val fallbackPeaks = remember {
-        List(96) { i ->
-            (0.28f + 0.52f * abs(sin(i * 0.45))).toFloat()
-        }
-    }
-    val peaks = if (waveformPeaks.isNotEmpty()) waveformPeaks else fallbackPeaks
-
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
@@ -639,45 +648,43 @@ private fun CapCutTimelineCanvas(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { canvasWidthPx = it.width.coerceAtLeast(1).toFloat() }
-                .pointerInput(windowStartMs, windowEndMs, selectionStartMs, selectionEndMs) {
+                .pointerInput(totalDurationMs) {
                     detectTapGestures { offset ->
-                        onActiveHandleChange(ClipperHandleTarget.PLAYHEAD)
-                        onSeekTo(xToMs(offset.x))
+                        selectHandle(ClipperHandleTarget.PLAYHEAD)
+                        seek(xToMs(offset.x, latestWindow))
                     }
                 }
-                .pointerInput(windowStartMs, windowEndMs, selectionStartMs, selectionEndMs) {
+                .pointerInput(totalDurationMs, zoomLevel) {
+                    var preview: Long? = null
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
-                            val startX = msToX(selectionStartMs)
-                            val endX = msToX(selectionEndMs)
-                            val touchSlopPx = 56f
+                            val bounds = latestWindow
+                            frozenWindow = bounds
+                            fun hit(time: Long) = abs(offset.x - (time - bounds.first).toFloat() /
+                                (bounds.second - bounds.first).coerceAtLeast(1L) * size.width)
+                            val start = hit(latestStart)
+                            val end = hit(latestEnd)
+                            val slop = 22.dp.toPx()
                             draggingTarget = when {
-                                abs(offset.x - startX) <= touchSlopPx -> ClipperHandleTarget.START
-                                abs(offset.x - endX) <= touchSlopPx -> ClipperHandleTarget.END
+                                start <= slop && start <= end -> ClipperHandleTarget.START
+                                end <= slop -> ClipperHandleTarget.END
                                 else -> ClipperHandleTarget.PLAYHEAD
                             }
-                            draggingTarget?.let {
-                                onActiveHandleChange(it)
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
+                            draggingTarget?.let(selectHandle)
+                            preview = null
                         },
-                        onDragEnd = { draggingTarget = null },
-                        onDragCancel = { draggingTarget = null },
+                        onDragEnd = {
+                            preview?.let(seek)
+                            draggingTarget = null; frozenWindow = null; preview = null
+                        },
+                        onDragCancel = { draggingTarget = null; frozenWindow = null; preview = null },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
-                            val draggedMs = xToMs(change.position.x).coerceIn(0L, totalDurationMs)
+                            val time = xToMs(change.position.x, frozenWindow ?: latestWindow).coerceIn(0L, totalDurationMs)
                             when (draggingTarget) {
-                                ClipperHandleTarget.START -> {
-                                    val clamped = min(draggedMs, selectionEndMs - 1_000L).coerceAtLeast(0L)
-                                    onSelectionChange(clamped, selectionEndMs)
-                                }
-                                ClipperHandleTarget.END -> {
-                                    val clamped = max(draggedMs, selectionStartMs + 1_000L).coerceAtMost(totalDurationMs)
-                                    onSelectionChange(selectionStartMs, clamped)
-                                }
-                                ClipperHandleTarget.PLAYHEAD, null -> {
-                                    onSeekTo(draggedMs)
-                                }
+                                ClipperHandleTarget.START -> changeSelection(min(time, latestEnd - 1_000L).coerceAtLeast(0L), latestEnd)
+                                ClipperHandleTarget.END -> changeSelection(latestStart, max(time, latestStart + 1_000L).coerceAtMost(totalDurationMs))
+                                else -> { preview = time; seek(time) }
                             }
                         }
                     )
@@ -704,23 +711,26 @@ private fun CapCutTimelineCanvas(
                 }
 
                 // Draw waveform bars
-                val barCount = peaks.size.coerceAtLeast(1)
-                val stepX = size.width / barCount
-                val barW = (stepX * 0.58f).coerceAtLeast(2.dp.toPx())
                 val selStartX = msToX(selectionStartMs)
                 val selEndX = msToX(selectionEndMs)
-
-                peaks.forEachIndexed { idx, amp ->
-                    val centerX = idx * stepX + stepX / 2f
-                    val barH = (trackHeight * 0.8f * amp.coerceIn(0.12f, 1f))
-                    val topY = trackTop + (trackHeight - barH) / 2f
-                    val insideSelection = centerX in selStartX..selEndX
-                    drawRoundRect(
-                        color = if (insideSelection) selectedWaveColor else waveColor,
-                        topLeft = Offset(centerX - barW / 2f, topY),
-                        size = Size(barW, barH),
-                        cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                    )
+                if (waveformPeaks.isEmpty()) {
+                    // Ruler for sources without waveform analysis. No fabricated audio peaks.
+                    for (i in 0..24) {
+                        val x = i * size.width / 24
+                        val tick = if (i % 6 == 0) 12.dp else 6.dp
+                        drawLine(waveColor, Offset(x, trackTop), Offset(x, trackTop + tick.toPx()), 1.dp.toPx())
+                    }
+                    drawLine(waveColor, Offset(0f, trackTop + trackHeight / 2), Offset(size.width, trackTop + trackHeight / 2))
+                } else {
+                    val step = size.width / 96
+                    repeat(96) { index ->
+                        val x = (index + .5f) * step
+                        val time = windowStartMs + (windowEndMs - windowStartMs) * index / 96
+                        val peak = (time.toDouble() / totalDurationMs * waveformPeaks.lastIndex).toInt().coerceIn(0, waveformPeaks.lastIndex)
+                        val height = trackHeight * .8f * waveformPeaks[peak].coerceIn(.02f, 1f)
+                        drawLine(if (x in selStartX..selEndX) selectedWaveColor else waveColor,
+                            Offset(x, trackTop + (trackHeight - height) / 2), Offset(x, trackTop + (trackHeight + height) / 2), step * .6f)
+                    }
                 }
 
                 // Draw active selection bracket box + thick CapCut grab handles
@@ -808,6 +818,7 @@ private fun SaveSegmentBottomSheet(
     onDraftArtistChange: (String) -> Unit,
     onOpenAliasPicker: () -> Unit,
     onToggleSaveAsChapter: (Boolean) -> Unit,
+    requireChapter: Boolean,
     onToggleSaveAsClip: (Boolean) -> Unit,
     onToggleDownloadTrimmed: (Boolean) -> Unit,
     onConfirmSave: () -> Unit,
@@ -925,7 +936,7 @@ private fun SaveSegmentBottomSheet(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = state.draftLinkedAlias?.targetTitle ?: "Link Official YouTube Music Song",
+                            text = state.draftLinkedAlias?.targetTitle ?: "Link studio track",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -933,8 +944,8 @@ private fun SaveSegmentBottomSheet(
                         )
                         Text(
                             text = state.draftLinkedAlias?.let {
-                                "Counts as ${it.targetArtist} • YTM badges + merged stats"
-                            } ?: "Auto-suggest studio track so plays count toward YTM badges",
+                                "${it.targetArtist} · Local listening stats"
+                            } ?: "Find a studio track to group your listening stats",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2
@@ -944,10 +955,10 @@ private fun SaveSegmentBottomSheet(
             }
 
             // Save Mode Options
-            SaveModeOptionCard(
+            if (!requireChapter) SaveModeOptionCard(
                 icon = Icons.Rounded.BookmarkAdd,
                 title = "Keep as chapter on full concert",
-                subtitle = "Shows tick on seekbar & auto-counts alias when watching the full concert",
+                subtitle = "Shows a seekbar marker and counts qualifying listens locally",
                 checked = state.saveAsConcertChapter,
                 onCheckedChange = onToggleSaveAsChapter
             )
@@ -955,7 +966,7 @@ private fun SaveSegmentBottomSheet(
             SaveModeOptionCard(
                 icon = Icons.Rounded.PlaylistAdd,
                 title = "Save as standalone song clip",
-                subtitle = "Adds just this song slice so you can put it into playlists",
+                subtitle = "Makes this section playable from Saved clips",
                 checked = state.saveAsStandaloneClip,
                 onCheckedChange = onToggleSaveAsClip
             )

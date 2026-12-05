@@ -54,3 +54,7 @@ The Jellyfin FFmpeg decoder bundled in the APK is GPL-3.0, consistent with the P
 Run a dependency/license review again whenever `gradle/libs.versions.toml` changes.
 
 The current review notes are tracked in `docs/DEPENDENCY_LICENSES.md`.
+
+### Optional Concert Studio transcription
+
+A build with `aeroplayer.enableConcertWhisper=true` links [whisper.cpp v1.8.3](https://github.com/ggml-org/whisper.cpp/tree/v1.8.3), including ggml, under the upstream MIT license. Obtain the source and license from that tag as documented in `docs/CONCERT_STUDIO.md`. The F16 model is user-installed, not redistributed in this repository or embedded in the APK. See the [model repository](https://huggingface.co/ggerganov/whisper.cpp) for model provenance.
